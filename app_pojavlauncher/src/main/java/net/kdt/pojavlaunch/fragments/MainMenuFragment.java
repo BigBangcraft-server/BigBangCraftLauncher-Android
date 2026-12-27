@@ -59,7 +59,8 @@ public class MainMenuFragment extends Fragment {
         Button mPlayButton = view.findViewById(R.id.play_button);
         mVersionSpinner = view.findViewById(R.id.mc_version_spinner);
 
-        new BigMonMenu(requireActivity(), mVersionSpinner, mPlayButton, mNewsButton, mDiscordButton, mInstallJarButton);
+        new BigMonMenu(requireActivity(), mVersionSpinner, mPlayButton, mNewsButton, mDiscordButton, mInstallJarButton,
+                view.findViewById(R.id.bbc_pack_status));
         mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));
         mEditProfileButton.setOnClickListener(v -> mVersionSpinner.openProfileEditor(requireActivity()));
 

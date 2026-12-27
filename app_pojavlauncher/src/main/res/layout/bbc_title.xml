@@ -10,6 +10,6 @@
         android:text="Além das Ruínas" android:textStyle="bold" android:textSize="32sp"
         android:textColor="#F3F8ED" android:shadowColor="#071714" android:shadowRadius="10"/>
     <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:text="Java 1.21.1   •   Pack 1.0.15   •   Prévia" android:layout_marginTop="6dp"
+        android:id="@+id/bbc_pack_status" android:text="Consultando versão do pack…" android:layout_marginTop="6dp"
         android:textColor="#D2E5DC" android:textSize="13sp"/>
 </LinearLayout>
