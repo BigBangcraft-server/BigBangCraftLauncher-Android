@@ -161,7 +161,9 @@ public class LauncherPreferences {
         if (deviceRam < 3064) return 936;
         if (deviceRam < 4096) return 1144;
         if (deviceRam < 6144) return 1536;
-        return 2048; //Default RAM allocation for 64 bits
+        if (deviceRam >= 10500) return 4096;
+        if (deviceRam >= 7000) return 3072;
+        return 2048;
     }
 
     /// Find a correct resolution for the device
