@@ -193,6 +193,11 @@ public class LauncherActivity extends BaseActivity {
             return false;
         }
 
+        if (!mAccountSpinner.getSelectedAccount().isMicrosoft || mAccountSpinner.getSelectedAccount().isLocal() || mAccountSpinner.getSelectedAccount().isDemo() || !isOnline(this)) {
+            Toast.makeText(this, "Selecione uma conta Microsoft com acesso ao Minecraft Java e conecte-se.", Toast.LENGTH_LONG).show();
+            return false;
+        }
+
         // Override whatever version is in use and replace it with lwjgl3ify if needed
         List<File> lwjgl3ifyJars = getMods("lwjgl3ify-3");
         if (!lwjgl3ifyJars.isEmpty()) {

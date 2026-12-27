@@ -3,7 +3,6 @@ package net.kdt.pojavlaunch.authenticator.microsoft;
 import static net.kdt.pojavlaunch.PojavApplication.sExecutorService;
 
 import android.util.ArrayMap;
-import android.util.Base64;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -113,7 +112,7 @@ public class MicrosoftBackgroundLogin {
                 }
 
             }catch (Exception e){
-                Log.e("MicroAuth", "Exception thrown during authentication", e);
+                Log.e("MicroAuth", "Authentication failed");
                 if(errorListener != null)
                     Tools.runOnUiThread(() -> errorListener.onLoginError(e));
             }
@@ -123,7 +122,6 @@ public class MicrosoftBackgroundLogin {
 
     public String acquireAccessToken(boolean isRefresh, String authcode) throws IOException, JSONException {
         URL url = new URL(authTokenUrl);
-        Log.i("MicrosoftLogin", "isRefresh=" + isRefresh + ", authCode= "+authcode);
 
         String formData = convertToFormData(
                 "client_id", "00000000402b5328",
@@ -133,7 +131,6 @@ public class MicrosoftBackgroundLogin {
                 "scope", "service::user.auth.xboxlive.com::MBI_SSL"
         );
 
-        Log.i("MicroAuth", formData);
 
         //да пошла yf[eq1 она ваша джава 11
         HttpURLConnection conn = (HttpURLConnection)url.openConnection();
@@ -152,7 +149,6 @@ public class MicrosoftBackgroundLogin {
             JSONObject jo = new JSONObject(Tools.read(conn.getInputStream()));
             msRefreshToken = jo.getString("refresh_token");
             conn.disconnect();
-            Log.i("MicrosoftLogin","Acess Token = " + jo.getString("access_token"));
             return jo.getString("access_token");
             //acquireXBLToken(jo.getString("access_token"));
         }else{
@@ -183,7 +179,6 @@ public class MicrosoftBackgroundLogin {
         if(conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
             JSONObject jo = new JSONObject(Tools.read(conn.getInputStream()));
             conn.disconnect();
-            Log.i("MicrosoftLogin","Xbl Token = "+jo.getString("Token"));
             return jo.getString("Token");
             //acquireXsts(jo.getString("Token"));
         }else{
@@ -204,10 +199,8 @@ public class MicrosoftBackgroundLogin {
         data.put("TokenType", "JWT");
 
         String req = data.toString();
-        Log.i("MicroAuth", req);
         HttpURLConnection conn = (HttpURLConnection)url.openConnection();
         setCommonProperties(conn, req);
-        Log.i("MicroAuth", conn.getRequestMethod());
         conn.connect();
 
         try(OutputStream wr = conn.getOutputStream()) {
@@ -219,7 +212,6 @@ public class MicrosoftBackgroundLogin {
             String uhs = jo.getJSONObject("DisplayClaims").getJSONArray("xui").getJSONObject(0).getString("uhs");
             String token = jo.getString("Token");
             conn.disconnect();
-            Log.i("MicrosoftLogin","Xbl Xsts = " + token + "; Uhs = " + uhs);
             return new String[]{uhs, token};
             //acquireMinecraftToken(uhs,jo.getString("Token"));
         }else if(conn.getResponseCode() == 401) {
@@ -255,7 +247,6 @@ public class MicrosoftBackgroundLogin {
             expiresAt = System.currentTimeMillis() + 86400000;
             JSONObject jo = new JSONObject(Tools.read(conn.getInputStream()));
             conn.disconnect();
-            Log.i("MicrosoftLogin","MC token: "+jo.getString("access_token"));
             mcToken = jo.getString("access_token");
             //checkMcProfile(jo.getString("access_token"));
             return jo.getString("access_token");
@@ -265,8 +256,7 @@ public class MicrosoftBackgroundLogin {
     }
 
     private void fetchOwnedItems(String mcAccessToken) throws IOException {
-        // We only need to do this if user does not have a profile/username yet
-        if (hasProfile) return;
+        doesOwnGame = false;
         URL url = new URL(mcStoreUrl);
         String s = "";
 
@@ -288,37 +278,7 @@ public class MicrosoftBackgroundLogin {
             } catch (InterruptedException ignored) {}
         }
         try {
-            String jwtSignature = new JSONObject(s).getString("signature");
-            String jwtBody = jwtSignature.split("\\.")[1];
-
-            String signature = new String(
-                    Base64.decode(jwtBody, Base64.DEFAULT),
-                    StandardCharsets.UTF_8
-            );
-            JSONObject jsonSignature = new JSONObject(signature);
-            JSONArray entitlements = jsonSignature.getJSONArray("entitlements");
-            for (int i = 0; i < entitlements.length(); ++i) {
-                switch (entitlements.getString(i)) {
-                    // These four are guaranteed to always be present because Java & Bedrock are 1 pack
-                    case "product_minecraft":
-                    case "game_minecraft":
-                    case "product_minecraft_bedrock":
-                    case "game_minecraft_bedrock":
-                        doesOwnGame = true;
-                        break;
-                    case "product_game_pass_pc":
-                    case "product_game_pass_ultimate":
-                        // TODO: Implement gamepass detection
-                        break;
-                    // idk, pad the LoC or sm
-                    case "product_dungeons":
-                    case "game_dungeons":
-                    case "product_legends":
-                    case "game_legends":
-                    default:
-                        break;
-                }
-            }
+            doesOwnGame = JavaOwnership.confirmed(s);
         }
         catch (JSONException e){
             Log.w("MicrosoftLogin", "Either the Auth API was changed or this account does not own Minecraft! Assuming the latter.");
@@ -341,22 +301,17 @@ public class MicrosoftBackgroundLogin {
             if(conn.getResponseCode() >= 200 && conn.getResponseCode() < 300) {
                 String s= Tools.read(conn.getInputStream());
                 conn.disconnect();
-                Log.i("MicrosoftLogin","profile:" + s);
                 JSONObject jsonObject = new JSONObject(s);
                 String name = (String) jsonObject.get("name");
                 String uuid = (String) jsonObject.get("id");
                 String uuidDashes = uuid.replaceFirst(
                         "(\\p{XDigit}{8})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}+)", "$1-$2-$3-$4-$5"
                 );
-                doesOwnGame = true;
                 hasProfile = true;
-                Log.i("MicrosoftLogin","UserName = " + name);
-                Log.i("MicrosoftLogin","Uuid Minecraft = " + uuidDashes);
                 mcName = name;
                 mcUuid = uuidDashes;
                 break;
             } else if (conn.getResponseCode() == 404){
-                Log.i("MicrosoftLogin","It seems that this Microsoft Account does not have a Minecraft profile, checking for ownership.");
                 hasProfile = false;
                 break;
             } else if (conn.getResponseCode() == 401){
@@ -411,7 +366,6 @@ public class MicrosoftBackgroundLogin {
     }
 
     private RuntimeException getResponseThrowable(HttpURLConnection conn) throws IOException {
-        Log.i("MicrosoftLogin", "Error code: " + conn.getResponseCode() + ": " + conn.getResponseMessage());
         if(conn.getResponseCode() == 429) {
             return new PresentedException(R.string.microsoft_login_retry_later);
         }
