@@ -195,6 +195,15 @@ public class NewJREUtil {
                     null,
                     monitor
             );
+            if (javaVersion == 21) {
+                try (FileInputStream archive = new FileInputStream(outputFile)) {
+                    if (!"8d41ec401ee59f7722df60ed991f81ad146e130452804bfdd8a05d3436f7bbfe"
+                            .equals(BigMonPack.transfer(archive, null, outputFile.length())))
+                        throw new IOException("Java ARM64 diferente do revisado");
+                } catch (Exception failure) {
+                    throw new IOException("Falha de integridade do Java 21", failure);
+                }
+            }
             String jreName = "External-" + javaVersion;
             MultiRTUtils.installRuntimeNamed(NATIVE_LIB_DIR, new FileInputStream(outputFile), jreName);
             MultiRTUtils.postPrepare(jreName);
